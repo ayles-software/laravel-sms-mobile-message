@@ -2,8 +2,11 @@
 
 namespace AylesSoftware\MobileMessage;
 
+use Throwable;
 use RuntimeException;
+use Illuminate\Container\Container;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 
 class MobileMessageApi
 {
@@ -15,45 +18,40 @@ class MobileMessageApi
             throw new RuntimeException('Notification was not sent. Content length may not be greater than 670 characters.');
         }
 
-        $response = Http::asJson()
-            ->withBasicAuth(config('services.mobile_message.key'), config('services.mobile_message.secret'))
-            ->post($this->url, [
-                'messages' => [
-                    [
-                        'to' => $to,
-                        'message' => $message,
-                        'sender' => $from,
-                        'unicode' => true,
+        try {
+            $response = Http::asJson()
+                ->withBasicAuth(config('services.mobile_message.key'), config('services.mobile_message.secret'))
+                ->post($this->url, [
+                    'messages' => [
+                        [
+                            'to' => $to,
+                            'message' => $message,
+                            'sender' => $from,
+                            'unicode' => true,
+                        ],
                     ],
-                ],
-            ]);
+                ]);
 
-        if (! $response->successful()) {
+            return (object) [
+                'success' => true,
+                'message' => $message,
+                'to' => $to,
+                'from' => $from,
+                'id' => $response->json('results.0.message_id'),
+                'response' => $response->json(),
+                'errorMessage' => '',
+            ];
+        } catch (Throwable $e) {
+            Container::getInstance()->make(ExceptionHandler::class)->report($e);
+
             return (object) [
                 'success' => false,
                 'message' => $message,
                 'to' => $to,
                 'from' => $from,
-                'errorMessage' => $response->json('results.0.error.0'),
+                'response' => [],
+                'errorMessage' => $e->getMessage(),
             ];
         }
-
-        if ($response->json('results.0.status') === 'error') {
-            return (object) [
-                'success' => false,
-                'message' => $message,
-                'to' => $to,
-                'from' => $from,
-                'errorMessage' => $response->json('results.0.error.0'),
-            ];
-        }
-
-        return (object) [
-            'id' => $response->json('results.0.message_id'),
-            'message' => $message,
-            'to' => $to,
-            'from' => $from,
-            'success' => true,
-        ];
     }
 }
