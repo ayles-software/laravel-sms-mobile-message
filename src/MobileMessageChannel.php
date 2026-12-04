@@ -37,7 +37,7 @@ class MobileMessageChannel
                     $notifiable,
                     $notification,
                     MobileMessageChannel::class,
-                    ['response' => $result->response, 'error' => $result->errorMessage],
+                    [...(array) $result, 'error' => $result->errorMessage],
                 )
             );
 
